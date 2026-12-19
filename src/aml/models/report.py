@@ -55,8 +55,8 @@ def section(source, r):
         lines.append(f"| {title} | " + " | ".join(spread(m[x]["runs"], key, pct) for x in MODELS) + " |")
     if "tail_f1" in m["xgb_graph"]["runs"][0]:
         lines.append("| F1 on the Sept 11 to 18 tail, scored separately | not run | " + " | ".join(spread(m[x]["runs"], "tail_f1") for x in list(MODELS)[1:]) + " |")
-    lines.append(f"| Time (rules: tuning; XGBoost: one training run) | {m['rules']['seconds']:.0f} s | " + " | ".join(
-        f"{np.mean([q['train_seconds'] for q in m[x]['runs']]):.0f} s" for x in list(MODELS)[1:]) + " |")
+    lines.append(f"| Time (rules: tuning; XGBoost: median training run) | {m['rules']['seconds']:.0f} s | " + " | ".join(
+        f"{np.median([q['train_seconds'] for q in m[x]['runs']]):.0f} s" for x in list(MODELS)[1:]) + " |")
 
     a, b = m["xgb_transaction"]["runs"], m["xgb_graph"]["runs"]
     saved = {x: np.load(ROOT / "data" / "models" / f"{source}-{x}-test_scores.npz") for x in ("xgb_transaction", "xgb_graph")}

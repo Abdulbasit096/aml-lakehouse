@@ -11,6 +11,18 @@ You need [uv](https://docs.astral.sh/uv/), `make`, `unzip` and a Java 17 JDK. Py
 
 The first Spark run downloads the Delta and GraphFrames jars, so it needs the internet. Set `SPARK_DRIVER_MEMORY` (default `6g`), `SPARK_MASTER` (default `local[6]`) or `STORAGE_ROOT` as shell variables to change them.
 
+## Alerts, SQL and dashboard
+
+These steps need Docker Desktop. Run them after `make train`.
+
+1. `make score` scores the test period and creates the alerts.
+2. `make catalog`, then `make thrift` in its own terminal, opens SQL access on port 10000.
+3. `make services` starts Kafka and Superset. It writes a random Superset password to `.env`.
+4. `make dashboard` builds the dashboard and prints its address. The user name is `admin`.
+5. `make replay SOURCE=samld DAYS=3`, then `make stream SOURCE=samld`, sends test payments through Kafka, scores them and compares the scores with the batch run.
+
+Stop `make thrift` before running `make catalog` again. `docker compose stop` stops the services. On a laptop, keep the lid open during long runs.
+
 ## Data
 
 Both datasets are public and synthetic. They are never committed.

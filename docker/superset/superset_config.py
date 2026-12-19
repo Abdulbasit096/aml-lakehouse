@@ -1,0 +1,6 @@
+import os
+
+SECRET_KEY = os.environ["SUPERSET_SECRET_KEY"]
+SQLALCHEMY_DATABASE_URI = "sqlite:////app/superset_home/superset.db"
+ROW_LIMIT = 10000
+SQLLAB_TIMEOUT = SUPERSET_WEBSERVER_TIMEOUT = 300

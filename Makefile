@@ -59,6 +59,8 @@ train:
 JAVA_HOME ?= $(shell /usr/libexec/java_home -v 17 2>/dev/null)
 export JAVA_HOME
 DERBY = jdbc:derby:;databaseName=$(CURDIR)/data/metastore;create=true
+# Already downloaded by any earlier Spark run. SQL sessions only see Delta if it is on the main classpath.
+DELTA_JARS = $(HOME)/.ivy2/jars/io.delta_delta-spark_2.12-3.3.3.jar:$(HOME)/.ivy2/jars/io.delta_delta-storage-3.3.3.jar
 STORAGE ?= $(or $(STORAGE_ROOT),$(CURDIR)/data/delta)
 SOURCE ?= samld
 
@@ -80,7 +82,7 @@ services: serve-env
 # Runs until stopped. Stop it before `make catalog`: the metastore allows one process at a time.
 thrift:
 	uv run spark-submit --class org.apache.spark.sql.hive.thriftserver.HiveThriftServer2 --name aml-thrift \
-	--master 'local[4]' --driver-memory 2g --packages io.delta:delta-spark_2.12:3.3.3 \
+	--master 'local[4]' --driver-memory 2g --driver-class-path '$(DELTA_JARS)' \
 	--conf spark.sql.extensions=io.delta.sql.DeltaSparkSessionExtension \
 	--conf spark.sql.catalog.spark_catalog=org.apache.spark.sql.delta.catalog.DeltaCatalog \
 	--conf spark.sql.session.timeZone=UTC --conf spark.sql.shuffle.partitions=8 --conf spark.ui.enabled=false \

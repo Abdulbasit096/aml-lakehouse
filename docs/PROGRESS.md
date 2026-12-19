@@ -156,7 +156,7 @@ Limits of these results:
 - The rules baseline is weak. On HI-Small, the rule setting with the best training F1 flags half of all payments, so it is not a realistic bank rule set.
 - The HI-Small test period is under three days, and its first day is partial.
 - The seed spread only measures randomness in training. The interval from resampling test payments is in `results.md`.
-- Training took 52 minutes for HI-Small and 132 minutes for SAML-D, with up to 6.0 GB of memory in Python. Code was being written and tested on the same machine, so single training times are approximate.
+- Training took 52 minutes for HI-Small and 132 minutes for SAML-D, with up to 6.0 GB of memory in Python. Code was being written and tested on the same machine, so single training times are approximate. The Mac also slept for about 12 minutes during one SAML-D run, which is included in the 132 minutes. `results.md` therefore shows median training times.
 
 ### Step 4. Model without PageRank and components
 
@@ -166,3 +166,61 @@ This run uses 3 seeds and is in progress.
 
 - The first trial run could not open the feature files, because Spark returns paths with a `file:` prefix.
 - I stopped the queued extra model by mistake just as it started, and restarted it. No results were lost.
+
+## Iteration 4: Serving (2026-12-19)
+
+### Step 1. Decisions
+
+- Streamed payments use the previous day's PageRank and component snapshot, as in training, plus live counts, counterparties and cycles.
+- The deliverables are a written report and the code repository.
+
+### Step 2. Scores and alerts (`make score`)
+
+The graph model with the best validation PR-AUC of the 5 seeds is registered in MLflow as `champion`, together with its alert threshold and category codes. Batch and streaming both load that version.
+
+| | AMLworld HI-Small | SAML-D |
+|---|---|---|
+| Test payments scored | 1,015,745 | 1,900,971 |
+| Alerts (100 per day) | 300 | 6,600 |
+| Illicit among alerts | 235 (78.3%) | 2,140 (32.4%, maximum 32.5%) |
+| Time | 100.7 s | 173.1 s |
+
+Each alert stores the 5 features that raised its score most. These are exact SHAP values from XGBoost, in log-odds.
+
+### Step 3. SQL access (`make catalog`, `make thrift`)
+
+The tables are registered in a local Hive metastore and served by the Spark Thrift server on port 10000, on this machine only. I checked it with Spark's `beeline` client by counting alerts and reading the reasons for one alert. The metastore allows one process at a time, so Thrift must be stopped before `make catalog`.
+
+### Step 4. Streaming (`make replay`, `make stream`)
+
+A Python producer sends test payments to Kafka in time order, without the label or pattern. Structured Streaming reads them, computes the features from memory, scores them, and then compares every score with the batch score.
+
+| | AMLworld HI-Small | SAML-D |
+|---|---|---|
+| Replayed test period | First day, from 16:09 | First 3 days |
+| Payments | 152,957 | 70,055 |
+| Scores that differ from batch | 0 | 0 |
+| Alert flags that differ | 0 | 0 |
+| Speed | 1,121 per second | 1,937 per second |
+| Loading the history first | 177.0 s | 172.4 s |
+
+Model training was running at the same time, so the speeds are lower bounds. The rest of the test period has not been replayed.
+
+### Step 5. Dashboard (`make services`, `make thrift`, `make dashboard`)
+
+Kafka 3.9.2 and Superset 6.1.0 run in Docker and only listen on this machine. A script builds the dashboard through Superset's API, so it can be recreated. It shows illicit payments among each day's alerts, payments above the model threshold, the most common alert factors, illicit alerts by laundering pattern, alerts by receiving region, and a searchable alert list with the top 3 factors. I opened it and checked that all six charts draw. A picture is in `images/dashboard.jpg`.
+
+It shows one dataset at a time, because their dates are months apart. The region and pattern charts only have data for SAML-D.
+
+### Step 6. Checks
+
+1. Live features equal batch features on random data with ties, repeats, cycles and a mid-day start.
+2. Streamed scores equal batch scores for all 223,012 replayed payments.
+3. The scoring job stops if the number of scores or alert factors is wrong.
+
+### What failed and was fixed
+
+- **Streaming scores did not match batch.** In the first run, 1,228 of 70,055 SAML-D scores differed and 5 flags flipped. The test period starts at 22:08, and the live engine built its first network snapshot then, so it included payments from earlier that day. The unit test started at midnight and missed it. The test now starts mid-day, failed before the fix and passes after it. The batch features were correct throughout.
+- **The live engine was slow to start.** It kept all past payments, although its windows only need the last 7 days. Dropping the rest made feature calculation about 2.6 times faster on the same payments.
+- **Thrift could not open Delta tables.** SQL sessions only see Delta when its jars are on the main classpath, so `make thrift` now puts them there.
+- **The Mac slept during runs.** With the lid closed, jobs stopped and Kafka connections timed out. The stream job now stops at once if its topic is missing, instead of waiting forever.

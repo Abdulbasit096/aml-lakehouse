@@ -1,6 +1,6 @@
 # Project brief
 
-Last updated: 2026-12-19, after the Iteration 3 main results.
+Last updated: 2026-12-19, after Iteration 4.
 
 This is the overview of the whole project. The step-by-step log is in `PROGRESS.md`, and the full model results are in `results.md`.
 
@@ -30,7 +30,7 @@ The difference between 2 and 3 is the central result.
 | 1. Foundation | Environment, download, bronze tables, data profile | Working |
 | 2. Silver and features | Cleaning, window features, graph features, leakage tests | Working |
 | 3. Models | Rules, XGBoost with and without graph features | Working, one extra check still running |
-| 4. Serving | Scores, alerts, SQL access, dashboard, streaming | Written |
+| 4. Serving | Scores, alerts, SQL access, dashboard, streaming | Working |
 | 5. Stretch | GNN, HI-Medium, Airflow | Planned, HI-Medium is downloaded |
 
 ## 3. How it works
@@ -106,20 +106,15 @@ Things to know about them:
 | pandas, PyArrow | 2.2.3, 17.0.0 | Move data between Spark and Python | Working |
 | XGBoost | 2.1.4 | The machine learning models, and the reasons behind each alert | Working |
 | scikit-learn | 1.5.2 | Metric calculations | Working |
-| MLflow | 3.18.2 | Records each training run, and stores the model used for scoring | Working for runs, model storage written |
+| MLflow | 3.18.2 | Records each training run, and stores the model used for scoring | Working |
 | pytest | 8.4.2 | Automated tests | Working |
 | Kaggle CLI | 2.2.5 | Downloads the datasets | Working |
-| kafka-python | 3.0.13 | Sends the replayed payments to Kafka | Written |
-| Docker Desktop | Engine 29.8.0 | Runs Kafka and Superset | Installed, not started |
-
-### Set up in code, not downloaded yet
-
-| Component | Version | What it will do | Status |
-|---|---|---|---|
-| Apache Kafka | 3.9.2 | Carries the replayed payments | Written |
-| Spark Structured Streaming | Part of Spark | Reads Kafka and scores payments | Written |
-| Spark Thrift server | Part of Spark | Lets SQL tools query the tables | Written |
-| Apache Superset | 6.1.0 | Dashboard of alerts and their reasons | Written |
+| kafka-python | 3.0.13 | Sends the replayed payments to Kafka | Working |
+| Docker Desktop | Engine 29.8.0 | Runs Kafka and Superset | Working |
+| Apache Kafka | 3.9.2 | Carries the replayed payments | Working |
+| Spark Structured Streaming | Part of Spark | Reads Kafka and scores payments | Working |
+| Spark Thrift server | Part of Spark | Lets SQL tools query the tables | Working |
+| Apache Superset | 6.1.0 | Dashboard of alerts and their reasons | Working |
 
 ### Not added yet
 
@@ -172,6 +167,17 @@ These are averages over 5 seeds on the test period. The full tables are in `resu
 
 Graph features help on both datasets, by much more than the differences between seeds. HI-Small is the fair evidence. The SAML-D result is inflated by a pattern in that dataset, explained in section 12.
 
+### Alerts and streaming
+
+| | HI-Small | SAML-D |
+|---|---|---|
+| Alerts in the test period | 300 | 6,600 |
+| Illicit among them | 235 (78%) | 2,140 (32%, the most possible is 32.5%) |
+| Payments scored through Kafka | 152,957 | 70,055 |
+| Streamed scores that differ from batch | 0 | 0 |
+
+The dashboard is shown in `images/dashboard.jpg`.
+
 ## 8. Tables
 
 | Layer | Table | Content | Status |
@@ -181,9 +187,9 @@ Graph features help on both datasets, by much more than the differences between 
 | Silver | `quarantine` | Rejected rows with the reason (currently empty) | Working |
 | Silver | `dim_account`, `dim_date` | Accounts and dates | Working |
 | Gold | `features` | All features, one row per payment | Working |
-| Gold | `scores` | Model score for every test payment | Written |
-| Gold | `alerts`, `alert_factors` | Daily top 100 and the reasons for each | Written |
-| Gold | `stream_scores` | Scores from the streaming job | Written |
+| Gold | `scores` | Model score for every test payment | Working |
+| Gold | `alerts`, `alert_factors` | Daily top 100 and the reasons for each | Working |
+| Gold | `stream_scores` | Scores from the streaming job | Working |
 
 The `source` column keeps the two datasets apart, so their accounts never mix.
 
@@ -201,10 +207,10 @@ Copy `.env.example` to `.env` and add a Kaggle token first. `README.md` has the 
 | `make features` | Builds the gold features | About 15 minutes |
 | `make train` | Trains and compares the models | About 3 hours, plus the extra check |
 | `make test` | Runs the automated tests | Not timed as a whole yet |
-| `make score` | Scores the test period and creates alerts | Not run yet |
-| `make catalog`, `make thrift` | Registers the tables and opens SQL access | Not run yet |
-| `make services`, `make dashboard` | Starts Kafka and Superset, then builds the dashboard | Not run yet |
-| `make replay`, `make stream` | Sends test payments to Kafka, then scores them | Not run yet |
+| `make score` | Scores the test period and creates alerts | About 5 minutes |
+| `make catalog`, `make thrift` | Registers the tables and opens SQL access | About 1 minute |
+| `make services`, `make dashboard` | Starts Kafka and Superset, then builds the dashboard | About 3 minutes the first time |
+| `make replay`, `make stream` | Sends test payments to Kafka, then scores them | About 5 minutes for 3 SAML-D days |
 | `make download-medium` | Downloads HI-Medium (3.0 GB) | About 11 minutes |
 
 ## 10. Where things are
@@ -239,4 +245,5 @@ Copy `.env.example` to `.env` and add a Kaggle token first. `README.md` has the 
 - Loops are only searched within one day. They are rare in HI-Small, and in SAML-D none of the loops found is illicit.
 - Even a perfect model cannot reach 100% precision when the alert limit exceeds that day's illicit payments. The results show this ceiling beside each value.
 - The streaming job starts again from the stored history if it stops. It cannot resume midway.
+- Only the first days of each test period have been replayed through Kafka.
 - Everything has run on one machine only. The setup has not been tried on a second one.

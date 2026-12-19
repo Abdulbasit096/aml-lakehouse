@@ -1,0 +1,28 @@
+# Everything listens on this machine only. Spark itself runs outside Docker.
+name: aml
+services:
+  kafka:
+    image: apache/kafka:3.9.2
+    ports: ["127.0.0.1:9092:9092"]
+    environment:
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+    mem_limit: 900m
+
+  superset:
+    build: docker/superset
+    image: aml-superset:6.1.0
+    ports: ["127.0.0.1:8088:8088"]
+    environment:
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:?run make serve-env first}
+      SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:?run make serve-env first}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes: ["superset_home:/app/superset_home"]
+    mem_limit: 1500m
+    command: >
+      bash -c "superset db upgrade &&
+      (superset fab create-admin --username admin --firstname AML --lastname Admin --email admin@localhost --password \"$$SUPERSET_ADMIN_PASSWORD\" || true) &&
+      superset init &&
+      gunicorn -w 1 -k gthread --threads 8 --timeout 300 -b 0.0.0.0:8088 'superset.app:create_app()'"
+
+volumes:
+  superset_home:
