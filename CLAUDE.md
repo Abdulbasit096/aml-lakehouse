@@ -22,7 +22,7 @@ Report: minority-class F1, false-positive rate, precision at a fixed daily alert
 ## Decisions already made (do not re-ask)
 | Topic | Decision |
 |---|---|
-| Datasets | IBM AMLworld **HI-Small** first (about 5.08M transactions, about 515k accounts, about 0.1% illicit, 10 days). SAML-D (about 9.5M rows) second. **HI-Medium (about 31.9M) is a stretch goal**, only after everything works on HI-Small. |
+| Datasets | IBM AMLworld **HI-Small** first (about 5.08M transactions, about 515k accounts, about 0.1% illicit, 10 days). SAML-D (about 9.5M rows) second. HI-Medium was dropped (decided 2026-12-19): the project uses these two datasets only. |
 | Source | Kaggle: `ealtman2019/ibm-transactions-for-anti-money-laundering-aml` and the SAML-D dataset by Berkan Oztas. Download with the Kaggle CLI using a token the user provides. Verify slugs and file names before scripting. |
 | Split | Chronological 60 / 20 / 20 (train / validation / test) by timestamp, per dataset. Never random. AMLworld HI-Small spans only 10 days, so splits are by day boundary or timestamp quantile, not by month. |
 | Imbalance | Class weights (`scale_pos_weight`). No oversampling. Test set keeps its true distribution. |
@@ -48,7 +48,7 @@ Work in order. Do not start the next iteration until the current checks pass. Af
 2. **Silver and features.** Cleaning with quarantine table for rows that fail checks, exact-duplicate removal by row hash, common transaction schema, account and date dimensions, USD conversion, log amount. Then window features (1 hour, 1 day, 7 days; the data is only 10 days long, so say so), then graph features under the leakage rule. Check: row counts reconcile (silver + quarantine = bronze minus duplicates), a unit test proves a feature never reads a later transaction (shuffle the future and the feature must not change).
 3. **Models.** Rules, XGBoost without graph features, XGBoost with graph features. Same split, same metrics. MLflow logging. Check: results table for both datasets saved to `docs/results.md`, with a plain statement of how much the graph features add and whether that is larger than the run-to-run spread (run at least 3 seeds).
 4. **Serving.** Scores and alerts as Delta tables, SQL access through the Spark Thrift server, a Superset dashboard with alerts per day and top SHAP factors per alert, a Kafka producer that replays the test split in time order, and a Structured Streaming job that scores it. Decide with the user how graph features are produced for streamed transactions (precomputed daily snapshot versus incremental) before writing this part, because the proposal does not say.
-5. **Stretch.** HI-Medium, a GNN (PyTorch Geometric, 6 GB GPU), Airflow scheduling.
+5. **Stretch.** A GNN (PyTorch Geometric, 6 GB GPU), Airflow scheduling.
 
 ## Repo layout
 ```

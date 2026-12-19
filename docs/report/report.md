@@ -201,7 +201,7 @@ The first version did not match. About 1.8% of SAML-D scores differed, because t
 | External exchange rates | Rates implied by AMLworld | The dataset uses its own fixed rates |
 | MinIO object storage | Delta tables on local disk | Not completed in the time available |
 | Airflow scheduling | Each step is one `make` command | Not completed in the time available |
-| HI-Medium dataset | Downloaded, not processed | Not completed in the time available |
+| HI-Medium dataset | Not used | We limited the project to two datasets to finish in the time available |
 | Graph neural network, if resources permit | Written and tested on a small example, not trained | Not completed in the time available |
 
 ## 7. Limitations
@@ -220,7 +220,7 @@ Information about how accounts are connected clearly improved detection. On HI-S
 
 Two lessons go beyond the scores. First, a result that looks too good should be investigated: our best number came partly from a quirk of one dataset. Second, testing for leaks and comparing streaming with batch found real errors that the scores alone would have hidden.
 
-The next steps would be to process the larger HI-Medium dataset, add scheduling and object storage, and ask compliance analysts whether the reasons shown with each alert help them decide.
+The next steps would be to add scheduling and object storage, and ask compliance analysts whether the reasons shown with each alert help them decide.
 
 ## References
 

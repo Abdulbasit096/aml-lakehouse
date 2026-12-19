@@ -30,7 +30,7 @@ The difference between 2 and 3 is the central result.
 | 2. Silver and features | Cleaning, window features, graph features, leakage tests | Working |
 | 3. Models | Rules, XGBoost with and without graph features | Working |
 | 4. Serving | Scores, alerts, SQL access, dashboard, streaming | Working |
-| 5. Stretch | GNN, HI-Medium, Airflow | Stopped early for the deadline: GNN written but not trained, HI-Medium downloaded but not processed, Airflow not started |
+| 5. Stretch | GNN, Airflow | Stopped early for the deadline: GNN written but not trained, Airflow not started |
 
 ## 3. How it works
 
@@ -72,15 +72,15 @@ A feature may only use payments made **strictly before** the one being scored. W
 
 Both are public and synthetic. No real customer data is used.
 
-| | AMLworld HI-Small | SAML-D | AMLworld HI-Medium |
-|---|---|---|---|
+| | AMLworld HI-Small | SAML-D |
+|---|---|---|
 | Made by | IBM | Berkan Oztas and co-authors | IBM |
-| Payments | 5,078,345 | 9,504,852 | 31,898,238 lines in the file |
-| Illicit | 5,177 (0.102%) | 9,873 (0.104%) | Not checked yet |
-| Accounts | 515,088 | 855,460 | Not checked yet |
-| Dates | 1 to 18 Sept 2022 | 7 Oct 2022 to 23 Aug 2023 | Not checked yet |
-| Special fields | Banks, 15 currencies | Locations, laundering pattern | As HI-Small |
-| Status | Working | Working | Downloaded, not processed |
+| Payments | 5,078,345 | 9,504,852 |
+| Illicit | 5,177 (0.102%) | 9,873 (0.104%) |
+| Accounts | 515,088 | 855,460 |
+| Dates | 1 to 18 Sept 2022 | 7 Oct 2022 to 23 Aug 2023 |
+| Special fields | Banks, 15 currencies | Locations, laundering pattern |
+| Status | Working | Working |
 
 Things to know about them:
 
@@ -210,7 +210,6 @@ Copy `.env.example` to `.env` and add a Kaggle token first. `README.md` has the 
 | `make catalog`, `make thrift` | Registers the tables and opens SQL access | About 1 minute |
 | `make services`, `make dashboard` | Starts Kafka and Superset, then builds the dashboard | About 3 minutes the first time |
 | `make replay`, `make stream` | Sends test payments to Kafka, then scores them | About 5 minutes for 3 SAML-D days |
-| `make download-medium` | Downloads HI-Medium (3.0 GB) | About 11 minutes |
 
 ## 10. Where things are
 

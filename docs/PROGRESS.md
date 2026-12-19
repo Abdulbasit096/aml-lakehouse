@@ -241,7 +241,7 @@ The submission deadline cut this iteration short.
 | Goal | State |
 |---|---|
 | GNN | Written in `src/aml/models/gnn.py`, with a leakage test. A two-epoch trial ran on HI-Small to check that it works. It has not been trained properly, so there is no result to compare |
-| HI-Medium | Downloaded (31,898,238 payments), not processed |
+| HI-Medium | Dropped. It was downloaded (31,898,238 payments) but never processed. The project uses HI-Small and SAML-D only, and no result depended on HI-Medium |
 | Airflow | Not started |
 
 The GNN leakage test caught a real leak in the first version: network inputs were scaled by their largest value over the whole period, so later payments influenced earlier ones. They now use a fixed scale.

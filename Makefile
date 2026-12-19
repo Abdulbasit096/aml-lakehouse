@@ -4,7 +4,7 @@ KAGGLE = set -a; . ./.env; set +a; uv run kaggle datasets download
 AMLWORLD = ealtman2019/ibm-transactions-for-anti-money-laundering-aml
 SAMLD = berkanoztas/synthetic-transaction-monitoring-dataset-aml
 
-.PHONY: setup download download-amlworld download-medium download-samld bronze profile silver features train test
+.PHONY: setup download download-amlworld download-samld bronze profile silver features train test
 
 setup:
 	uv python install 3.11
@@ -24,12 +24,6 @@ download-amlworld:
 	$(KAGGLE) $(AMLWORLD) -f HI-Small_Trans.csv -p data/raw/amlworld
 	$(KAGGLE) $(AMLWORLD) -f HI-Small_Patterns.txt -p data/raw/amlworld
 	cd data/raw/amlworld && for z in *.zip; do [ -e "$$z" ] && unzip -o "$$z" && rm "$$z"; done; true
-
-# Stretch goal, 3.0 GB. Not part of `make download`.
-download-medium:
-	mkdir -p data/raw/amlworld_medium
-	$(KAGGLE) $(AMLWORLD) -f HI-Medium_Trans.csv -p data/raw/amlworld_medium
-	cd data/raw/amlworld_medium && for z in *.zip; do [ -e "$$z" ] && unzip -o "$$z" && rm "$$z"; done; true
 
 download-samld:
 	mkdir -p data/raw/samld
