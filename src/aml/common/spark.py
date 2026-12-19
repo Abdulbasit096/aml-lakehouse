@@ -9,6 +9,7 @@ from pyspark.sql import SparkSession
 
 ROOT = Path(__file__).resolve().parents[3]
 RAW = ROOT / "data" / "raw"
+REFERENCE = ROOT / "reference"
 STORAGE_ROOT = os.environ.get("STORAGE_ROOT") or str(ROOT / "data" / "delta")
 
 # Keep in step with pyproject.toml.
@@ -40,6 +41,7 @@ def get_spark(app: str = "aml") -> SparkSession:
         .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension")
         .config("spark.sql.catalog.spark_catalog", "org.apache.spark.sql.delta.catalog.DeltaCatalog")
         .config("spark.sql.session.timeZone", "UTC")
+        .config("spark.sql.execution.arrow.pyspark.enabled", "true")
         .config("spark.sql.shuffle.partitions", "24")
         .getOrCreate()
     )

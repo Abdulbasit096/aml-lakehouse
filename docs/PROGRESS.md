@@ -39,3 +39,75 @@ Load times were measured with 5 cores and 3 GB while another Spark job was runni
 ### Clean checkout
 
 `make setup` and `make test` passed in a fresh clone on this machine (5 tests, 53 s in total, with package caches already warm). It has not been tried on a second machine.
+
+## Iteration 2: Silver and features (2026-12-19)
+
+### Step 1. Decisions taken before building
+
+- **HI-Small tail:** Sept 11 to 18 stays in silver and gold, but is left out of train, validation and test. It is scored separately.
+- **Exchange rates:** taken from AMLworld itself.
+- **SAML-D amounts:** treated as pounds. I searched the authors' paper and Kaggle page and neither states a unit, so this is an assumption. It is one constant for the whole dataset, so it cannot change how payments rank by amount.
+
+### Step 2. Reference files (`python -m aml.clean.rates`)
+
+- `reference/exchange_rates.csv` holds 14 rates implied by AMLworld payments with dollars on one side, plus the dollar itself. Each rate is total dollars divided by total units. Bitcoin uses 1,509 payments this way, which settles the earlier worry about it resting on 4 rows.
+- `reference/high_risk_locations.csv` holds Mexico, Turkey, Morocco and the UAE, the four countries the SAML-D authors name. I did not add countries from the label rates, because those rates include the test period.
+
+### Step 3. Silver (`make silver`)
+
+Exact duplicates are removed by a hash of the whole row. Rows with a bad timestamp, account, amount, currency or label go to a quarantine table with the reason.
+
+| | AMLworld HI-Small | SAML-D |
+|---|---|---|
+| Bronze rows | 5,078,345 | 9,504,852 |
+| Duplicates removed | 9 | 0 |
+| Silver rows | 5,078,336 | 9,504,852 |
+| Quarantined rows | 0 | 0 |
+| Accounts in `dim_account` | 515,088 | 855,460 |
+| Time | 122.6 s | 202.7 s |
+
+Silver plus quarantine equals bronze minus duplicates for both, and the job stops if it does not. The times are from before I cached the de-duplicated rows, and a test was running alongside. The real data never triggers quarantine, so a unit test covers each reason.
+
+SAML-D has no bank field, so its account key is `NA_` plus the account number. The `pattern` column is the label under another name, so it is kept for analysis and never used as a feature.
+
+### Step 4. Features (`make features`)
+
+| Group | Features |
+|---|---|
+| Transaction | Amount, log amount, hour, payment type, currencies, locations, cross-currency, cross-border, high-risk location and self-transfer flags, the sender's payment count and total over 1 hour, 1 day and 7 days, seconds since the sender last paid, amount against the sender's past mean |
+| Graph | For both accounts: in-degree, out-degree, amount received, distinct senders and distinct recipients over 1 day and 7 days, PageRank, component size. For the pair: same component, and closed cycles of 2, 3 and 4 payments |
+
+How the leakage rule is kept:
+
+- History covers payments strictly before the current timestamp. Payments sharing a timestamp cannot see each other, which matters because HI-Small only records minutes.
+- Only the payment that closes a cycle is marked. Marking earlier payments would use the future.
+- PageRank and components for a day use edges up to the end of the previous day. On the first day they are zero.
+
+HI-Small has only 10 main days, so the 7-day window is incomplete for most of its training rows.
+
+| Time | AMLworld HI-Small | SAML-D |
+|---|---|---|
+| Daily snapshots | 46.1 s | 189.5 s |
+| Window features | 158.2 s | 199.9 s |
+| Cycles | 80.2 s | 37.7 s |
+| Total with writing | 373.2 s | 536.1 s |
+
+No other Spark job ran during these builds, but I was editing and running small tests.
+
+**Change from the proposal.** One GraphFrames snapshot (PageRank and components) of the full HI-Small graph took 67 s. SAML-D needs one for each of its 321 days, which would take hours. The graph of distinct account pairs is only about a million edges, so SciPy computes the daily snapshots in memory. A test shows that its PageRank and components match GraphFrames.
+
+### Step 5. Checks
+
+1. Every history, degree, distinct-count and cycle feature equals a slow plain-Python version on random data with many ties, repeats and cycles.
+2. Removing every other payment at or after a payment's timestamp leaves all its features unchanged.
+3. I planted two leaks in a copy of the code, one letting tied payments see each other and one using same-day snapshots. Check 2 failed on both, so it can detect leaks.
+4. Gold has the same row count and number of distinct ids as silver.
+
+### Findings
+
+1. **Cycles are rare within one day.** In HI-Small, 1,094 payments close a 2-cycle (150 illicit), 20 a 3-cycle (13 illicit) and 2 a 4-cycle (both illicit). In SAML-D, 92,038 close a 2-cycle and none is illicit. It has no 3 or 4 payment cycles within a day.
+2. **The hub cap of 50 does not affect this.** It removes 10% of HI-Small edges and 33% of SAML-D edges from the cycle search. Raising it to 300 added 5 and 6 payments with a cycle, none of them illicit, so I kept 50.
+
+### What failed and was fixed
+
+- XGBoost could not load on macOS because `libomp.dylib` was missing. `make setup` now points it at the copy inside the scikit-learn package.

@@ -10,3 +10,4 @@ derby.log
 spark-warehouse/
 mlruns/
 .DS_Store
+mlflow.db*

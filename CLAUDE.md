@@ -38,7 +38,7 @@ Report: minority-class F1, false-positive rate, precision at a fixed daily alert
 ## Open items (ask the user, do not guess)
 - The course has not given a brief for this phase. The user must say what is due, when, and in what form (report, demo, repo, slides) before the dashboard and streaming parts are scheduled.
 - ~~Alone or group~~: group of two (confirmed 2026-12-19).
-- Exchange rates for the reference table: confirm the source with the user, commit the file under `reference/`, and record the date and source in it.
+- ~~Exchange rates~~: implied by AMLworld's own cross-currency payments; SAML-D amounts treated as GBP (confirmed 2026-12-19).
 
 ## Iterations and acceptance checks
 Work in order. Do not start the next iteration until the current checks pass. After each one, commit and update `docs/PROGRESS.md` with what ran, what the numbers were, and what failed.

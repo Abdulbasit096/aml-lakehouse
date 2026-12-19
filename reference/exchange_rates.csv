@@ -1,0 +1,17 @@
+# Source: implied by IBM AMLworld HI-Small payments with US dollars on one side. Derived 2026-12-19 by aml.clean.rates.
+currency,iso,usd_per_unit,payments_used
+US Dollar,USD,1.0,0
+Australian Dollar,AUD,0.70781427,1538
+Bitcoin,BTC,11882.023,1509
+Brazil Real,BRL,0.17710086,838
+Canadian Dollar,CAD,0.75797772,2091
+Euro,EUR,1.1717835,26898
+Mexican Peso,MXN,0.047296754,1203
+Ruble,RUB,0.01285281,2104
+Rupee,INR,0.013615816,3113
+Saudi Riyal,SAR,0.26658847,902
+Shekel,ILS,0.29612082,2251
+Swiss Franc,CHF,1.0928962,2727
+UK Pound,GBP,1.2916559,4261
+Yen,JPY,0.009487666,3072
+Yuan,CNY,0.14930721,9222
