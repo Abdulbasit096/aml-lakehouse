@@ -28,7 +28,7 @@ The difference between 2 and 3 is the central result.
 |---|---|---|
 | 1. Foundation | Environment, download, bronze tables, data profile | Working |
 | 2. Silver and features | Cleaning, window features, graph features, leakage tests | Working |
-| 3. Models | Rules, XGBoost with and without graph features | Working, one extra check still running |
+| 3. Models | Rules, XGBoost with and without graph features | Working |
 | 4. Serving | Scores, alerts, SQL access, dashboard, streaming | Working |
 | 5. Stretch | GNN, HI-Medium, Airflow | Stopped early for the deadline: GNN written but not trained, HI-Medium downloaded but not processed, Airflow not started |
 
@@ -239,7 +239,7 @@ Copy `.env.example` to `.env` and add a Kaggle token first. `README.md` has the 
 
 ## 12. Known limits
 
-- **SAML-D is too easy for the graph model.** Its normal payments almost never connect two separate groups of accounts, but its illicit ones often do. One rule based on this finds 65% of illicit test payments with 98% precision. This comes from how the data was generated, so the SAML-D graph result should not be read as real-world performance.
+- **SAML-D is too easy for the graph model.** Its normal payments almost never connect two separate groups of accounts, but its illicit ones often do. One rule based on this finds 65% of illicit test payments with 98% precision. This comes from how the data was generated, so the SAML-D graph result should not be read as real-world performance. Without PageRank and components, F1 is 0.800 instead of 0.985 (3 seeds), so the pattern explains part of the gain.
 - The data is synthetic, so results show how the methods compare, not how they would perform in a real bank.
 - HI-Small covers only 10 main days, so its 7-day features are incomplete for most of the training period.
 - Loops are only searched within one day. They are rare in HI-Small, and in SAML-D none of the loops found is illicit.

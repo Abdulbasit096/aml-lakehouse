@@ -160,7 +160,16 @@ Limits of these results:
 
 ### Step 4. Model without PageRank and components
 
-This run uses 3 seeds and is in progress.
+This run used 3 seeds on each dataset. Values are test set means.
+
+| Dataset | F1, transaction only | F1, without PageRank and components | F1, all graph features |
+|---|---|---|---|
+| HI-Small | 0.215 | 0.386 | 0.406 |
+| SAML-D | 0.398 | 0.800 | 0.985 |
+
+- On HI-Small, most of the gain comes from the simpler graph features.
+- On SAML-D, the pattern explains part of the gain. The simpler graph features still help a lot, but they may also reflect how the data was generated.
+- Two of the three SAML-D runs reached the limit of 600 trees, so more training might raise that F1 slightly.
 
 ### What failed and was fixed
 

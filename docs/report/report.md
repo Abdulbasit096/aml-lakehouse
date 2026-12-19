@@ -159,7 +159,7 @@ An F1 of 0.985 looked too good, so we looked for the cause before accepting it. 
 
 On SAML-D, that one rule finds 65% of illicit payments with 98% precision. Real customers regularly pay people outside their usual circle, so we believe this comes from how the data was generated. On HI-Small the same rule is of little use, which is why we treat HI-Small as the fair test.
 
-<!--ABLATION-->
+We also trained SAML-D without PageRank and connected groups (3 seeds). Its F1 was 0.800, between the 0.398 with transaction features only and the 0.985 with all graph features. The pattern therefore explains part of the gain, but the simpler graph features still help a lot. They may also reflect how the data was generated, so we stay careful with this result. Two of the three runs reached our limit of 600 trees, so more training might raise this F1 slightly.
 
 ### 4.3 Runtime
 
