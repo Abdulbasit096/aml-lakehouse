@@ -28,10 +28,14 @@ Load times were measured with 5 cores and 3 GB while another Spark job was runni
 
 1. **HI-Small has an artificial tail.** Sept 1 to 10 holds almost all rows. Sept 11 to 18 holds only 1,108 rows, of which 655 are illicit (59%). From the 80% quantile onward there are 1,798 illicit rows, so the tail supplies 36% of them. Scoring it would inflate the results.
 2. **Precision at K has a low ceiling.** HI-Small has 322 to 539 illicit rows per day on Sept 1 to 10, so precision at 1,000 alerts per day cannot exceed about 54% on any day. SAML-D averages 30.8 per active day, so precision at 100 cannot exceed about 31% on an average day. Results should show the ceiling beside each value.
-3. **AMLworld contains its own exchange rates.** For 13 currencies, rows paid in one currency and received in US dollars (or the reverse), with both amounts at least 100, imply a nearly constant rate. For example, the euro ranges from 1.17169 to 1.17188 over 22,264 rows.
+3. **AMLworld contains its own exchange rates.** For 13 currencies, rows paid in one currency and received in US dollars (or the reverse), with both amounts at least 100, imply a nearly constant rate. For example, the euro ranges from 1.17169 to 1.17188 over 22,264 rows. Bitcoin also works, at about 11,882 US dollars, but only 4 direct dollar rows have at least 0.1 BTC, so that rate rests on little data.
 4. **SAML-D amounts look like they share one currency.** The median amount is between 6,045 and 7,650 for all 13 payment currencies, including yen, naira and Pakistani rupees. Converting by the currency column would make equal-looking payments differ by orders of magnitude. The dataset page has not been checked for a stated unit.
 
 ### What failed and was fixed
 
 - Kaggle CLI 2.2.5 does not declare its `six` dependency, and PySpark does not declare `numpy`. Both are pinned.
 - Collected timestamps were shifted by five hours to local time. The session now forces UTC, with a test.
+
+### Clean checkout
+
+`make setup` and `make test` passed in a fresh clone on this machine (5 tests, 53 s in total, with package caches already warm). It has not been tried on a second machine.

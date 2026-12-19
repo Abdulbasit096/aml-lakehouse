@@ -4,7 +4,7 @@ Graph-based anti-money laundering transaction monitoring on Spark and Delta Lake
 
 ## Setup
 
-I need [uv](https://docs.astral.sh/uv/), `make`, `unzip` and a Java 17 JDK. Python 3.11 is installed by `make setup`. On Linux or WSL2, `JAVA_HOME` must point to Java 17.
+You need [uv](https://docs.astral.sh/uv/), `make`, `unzip` and a Java 17 JDK. Python 3.11 is installed by `make setup`. On Linux or WSL2, `JAVA_HOME` must point to Java 17.
 
 1. Copy `.env.example` to `.env` and add a Kaggle API token.
 2. Run `make setup`, `make download`, `make bronze`, `make profile` and `make test`.
