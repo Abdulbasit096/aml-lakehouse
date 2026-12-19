@@ -249,3 +249,5 @@ The GNN leakage test caught a real leak in the first version: network inputs wer
 ## Report
 
 The report source is `docs/report/report.md`. `figures.py` draws the charts from the saved results, and `make_docx.py` creates the Word file.
+
+On 2026-12-20 I edited the wording and changed the layout to plain black and white with Times New Roman. No result, table or reference changed.

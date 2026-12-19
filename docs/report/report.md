@@ -3,24 +3,25 @@
 <div class="byline">
 Abdul Basit (B040923000032) and Ibrahim Zuberi (B040923000050)<br>
 Fundamentals of Big Data Analytics, KSBL<br>
-Project report, December 2026
+Project report<br>
+December 2026
 </div>
 
 ## Summary
 
-Banks have to decide which payments deserve a closer look, and they can only review a small share of them. We built a data pipeline on one laptop that ranks payments by money laundering risk, and used it to ask one question: does information about how accounts are connected improve that ranking?
+Banks can review only a small share of their payments, so they must decide which ones deserve a closer look. We built a data pipeline on one laptop that ranks payments by money laundering risk, and used it to ask whether information about how accounts are connected improves that ranking.
 
-We loaded 14.6 million synthetic payments from two public datasets into a Spark and Delta Lake lakehouse, computed transaction and graph features, and compared three detectors on the same later time period. The results were:
+We loaded 14.6 million synthetic payments from two public datasets into a lakehouse built with Spark and Delta Lake. We then computed transaction and graph features and compared three detectors on the same, later test period. The main results were:
 
-- **Graph features helped on both datasets.** On IBM AMLworld HI-Small, the F1 score rose from 0.215 to 0.406. If analysts review 100 alerts per day, the share that is truly illicit rose from 33% to 76%.
-- **The gain is not chance.** It is about 19 times the spread between training runs with different random seeds.
+- **Graph features helped on both datasets.** On IBM AMLworld HI-Small, the F1 score, which balances precision and recall, rose from 0.215 to 0.406. Among the 100 highest-ranked payments per day, the share that was truly illicit rose from 33% to 76%.
+- **Training randomness does not explain the gain.** On HI-Small, the gain in F1 is about 19 times the spread between training runs with different random seeds.
 - **The SAML-D result is inflated.** F1 rose from 0.398 to 0.985, but part of this comes from a pattern in how that dataset was generated. We do not read it as evidence of real-world performance.
 
 The pipeline also produces daily alerts with reasons, serves them through SQL and a dashboard, and scores payments from a Kafka stream. Streamed scores matched the batch scores for all 223,012 payments we replayed.
 
 ## 1. Introduction
 
-A customer who receives many small payments and quickly forwards the total may look ordinary in every single payment. What stands out is the pattern across accounts. A rule that checks each amount alone can miss it, and a low threshold creates more alerts than a compliance team can review.
+A customer may receive many small payments and quickly forward the total. Each payment may look ordinary on its own, and only the pattern across accounts stands out. A rule that checks one amount at a time can miss this pattern, while a low threshold creates more alerts than a compliance team can review.
 
 Earlier work suggests that network information helps. Altman et al. [1] published the AMLworld datasets and tested tree models and graph neural networks on them. Blanuša et al. [2] found that boosted trees with graph features scored higher than the neural networks they tested. These studies focus on the models. Our proposal asked whether the whole path, from raw files to an explained alert, can be built as a reproducible lakehouse on modest hardware.
 
@@ -46,11 +47,11 @@ Both datasets are public and synthetic, so no customer data was used.
 
 Profiling the data before modelling led to three decisions.
 
-**The last days of HI-Small are not realistic.** From 11 September, only 1,108 payments remain and 59% of them are illicit (Figure 1). Without a correction they would supply over a third of the illicit payments in the test period and raise every score. We removed them from training and testing, and scored them separately.
+**The last days of HI-Small are not realistic.** From 11 September, only 1,108 payments remain and 59% of them are illicit (Figure 1). If kept, they would supply over a third of the illicit payments in the test period and raise every score. We therefore removed them from training and testing and scored them separately.
 
 ![Daily payments and illicit share in HI-Small](tail.png)
 
-*Figure 1. HI-Small per day. The orange days, 11 to 18 September, are left out of the main results.*
+*Figure 1. HI-Small per day. The hatched days, 11 to 18 September, are left out of the main results.*
 
 **HI-Small contains its own exchange rates.** Payments between two currencies imply a nearly constant rate for each one, so we used those rates to convert amounts to US dollars.
 
@@ -85,22 +86,24 @@ Everything ran on one laptop with an Intel i7-9750H processor and 16 GB of memor
 
 ### 3.2 Cleaning
 
-The bronze layer keeps every field as text, so a value that cannot be read is not silently lost. The silver step removes exact duplicates and sends rows with a bad date, account, amount, currency or label to a quarantine table. The run stops unless silver plus quarantine equals bronze minus duplicates. Both datasets passed this check. No real row needed quarantine, so we tested that path with made-up bad rows.
+The bronze layer keeps every field as text, so a value that cannot be read is not silently lost. The silver step removes exact duplicates and sends rows with an invalid date, account, amount, currency or label to a quarantine table. The run stops unless the silver and quarantine rows together equal the bronze rows minus duplicates. Both datasets passed this check. No real row needed quarantine, so we tested that path with invalid rows that we created.
 
 ### 3.3 Features
+
+Graph features describe an account's place in the payment network. PageRank measures how central an account is, and a connected group is a set of accounts linked to each other through payments.
 
 | Group | Features |
 |---|---|
 | Transaction | Amount, hour, payment type, currencies and locations, flags for cross-currency, cross-border, high-risk location and self transfers, the sender's payment count and total over 1 hour, 1 day and 7 days, time since the sender last paid, amount against the sender's average |
 | Graph | For both accounts: payments in and out, amount received, distinct senders and recipients over 1 day and 7 days, PageRank and size of the connected group. For the pair: whether they were already connected, and whether the payment closes a loop of 2, 3 or 4 payments within a day |
 
-### 3.4 Keeping the future out
+### 3.4 Preventing leakage from the future
 
 A feature that reads later payments would make the results meaningless. We applied one rule everywhere: **a payment's features only use payments with an earlier timestamp.** PageRank and connected groups for a day use the network as it stood at the end of the previous day. For loops, only the payment that closes the loop is marked.
 
-We tested this rule instead of assuming it:
+We tested this rule in three ways:
 
-- The history, counterparty and loop features were compared with a slow, simple version of the same definitions on random data, and matched.
+- The history, counterparty and loop features were compared with a slow, simple version of the same definitions on random data, and the results matched.
 - For selected payments, we removed everything at the same time or later. Their features did not change.
 - We added two leaks to a copy of the code on purpose. The test failed both times, which shows it can detect them.
 
@@ -117,6 +120,8 @@ We split each dataset by time: the first 60% of payments for training, the next 
 Illicit payments received a higher weight in training, and the test period kept its true proportions. Each XGBoost model was trained with 5 random seeds. We do not report accuracy, because calling every payment legitimate would score 99.9%. We report F1 for the illicit class, the false-positive rate, the area under the precision-recall curve (PR-AUC), and precision when only the top 100, 500 or 1,000 payments per day can be reviewed.
 
 ## 4. Results
+
+Figure 3 compares the three detectors on the test period of each dataset.
 
 ![F1 and precision at 100 alerts per day for the three detectors](comparison.png)
 
@@ -139,7 +144,7 @@ Illicit payments received a higher weight in training, and the test period kept 
 
 Graph features raised F1 by 0.191, and the weakest run with graph features beat the strongest run without them on every ranking measure. Resampling the test payments gives a 95% interval of 0.168 to 0.214 for the F1 gain. The false-positive rate fell by almost half.
 
-To see which graph features matter, we trained a version without PageRank and connected groups (3 seeds). Its F1 was 0.386. Most of the gain therefore comes from the simpler features, such as payment counts and the number of different counterparties.
+To see which graph features matter, we trained a version without PageRank and connected groups (3 seeds). It reached an F1 of 0.386, so most of the gain comes from the simpler features, such as payment counts and the number of different counterparties.
 
 ### 4.2 SAML-D
 
@@ -150,7 +155,7 @@ To see which graph features matter, we trained a version without PageRank and co
 | PR-AUC | 0.002 | 0.362 ± 0.001 | 0.996 ± 0.001 |
 | Precision at 100 per day (maximum 0.325) | 0.007 | 0.170 ± 0.001 | 0.324 ± 0.000 |
 
-An F1 of 0.985 looked too good, so we looked for the cause before accepting it. It is not a leak from the future, since these features only use the network up to the previous day. We found one clear cause, a pattern in the data. Normal payments between two accounts already in the network almost always stay inside one connected group. Illicit payments often join two separate groups.
+An F1 of 0.985 seemed too good, so we looked for the cause before accepting it. It is not a leak from the future, because every feature uses only earlier payments. We found one clear cause, which is a pattern in the data. Normal payments between two accounts already in the network almost always stay inside one connected group. Illicit payments often join two separate groups.
 
 | Payments joining two known groups, test period | Normal | Illicit | Illicit in total |
 |---|---|---|---|
@@ -159,7 +164,7 @@ An F1 of 0.985 looked too good, so we looked for the cause before accepting it. 
 
 On SAML-D, that one rule finds 65% of illicit payments with 98% precision. Real customers regularly pay people outside their usual circle, so we believe this comes from how the data was generated. On HI-Small the same rule is of little use, which is why we treat HI-Small as the fair test.
 
-We also trained SAML-D without PageRank and connected groups (3 seeds). Its F1 was 0.800, between the 0.398 with transaction features only and the 0.985 with all graph features. The pattern therefore explains part of the gain, but the simpler graph features still help a lot. They may also reflect how the data was generated, so we stay careful with this result. Two of the three runs reached our limit of 600 trees, so more training might raise this F1 slightly.
+We also trained SAML-D without PageRank and connected groups (3 seeds). Its F1 was 0.800, between the 0.398 with transaction features only and the 0.985 with all graph features. The pattern therefore explains part of the gain, but the simpler graph features still help a lot. They may also reflect how the data was generated, so we interpret this result with caution. Two of the three runs reached our limit of 600 trees, so more training might raise this F1 slightly.
 
 ### 4.3 Runtime
 
@@ -175,13 +180,13 @@ These times are approximate, because other work was sometimes running on the sam
 
 ## 5. From scores to alerts
 
-**Alerts with reasons.** Each day's 100 highest scores become alerts, and each alert lists the five features that raised its score most, based on SHAP values. The scoring model is the one with the best validation result. Of 300 HI-Small alerts, 235 were illicit. Of 6,600 SAML-D alerts, 2,140 were illicit, out of 2,143 in the test period.
+**Alerts with reasons.** The 100 highest-scoring payments of each day become alerts. Each alert lists the five features that raised its score most, based on SHAP values, which measure how much each feature contributed to a score. The scoring model is the one with the best validation result. Of 300 HI-Small alerts, 235 were illicit. Of 6,600 SAML-D alerts, 2,140 were illicit, out of 2,143 in the test period.
 
 **Dashboard.** The tables can be queried with SQL through the Spark Thrift server. A Superset dashboard shows alerts per day, the most common reasons, laundering patterns, regions and a searchable alert list (Figure 4).
 
 ![Superset dashboard](dashboard.jpg)
 
-*Figure 4. The alert dashboard, showing the charts for SAML-D. The searchable alert list is below them.*
+*Figure 4. The alert dashboard, showing the charts for SAML-D. The searchable alert list is below them on the live page. Colours are inverted and shown in grey for printing.*
 
 **Streaming.** A producer replays test payments through Kafka in time order, without their labels. A Spark Structured Streaming job computes the features as payments arrive and scores them with the same model.
 
@@ -191,9 +196,11 @@ These times are approximate, because other work was sometimes running on the sam
 | Scores that differ from batch | 0 | 0 |
 | Payments per second | 1,121 | 1,937 |
 
-The first version did not match. About 1.8% of SAML-D scores differed, because the test period starts in the evening and the streaming code had used network data from earlier that day. Comparing every score with the batch result is what exposed the mistake.
+In the first version, about 1.8% of SAML-D scores differed from the batch scores. The test period starts in the evening, and the streaming code had used network data from earlier that day. We found the mistake by comparing every score with the batch result.
 
 ## 6. Differences from the proposal
+
+The finished project differs from our proposal in six ways.
 
 | Proposal | What we did | Reason |
 |---|---|---|
@@ -218,7 +225,7 @@ The first version did not match. About 1.8% of SAML-D scores differed, because t
 
 Information about how accounts are connected clearly improved detection. On HI-Small, our fairer test, it nearly doubled F1 and more than doubled the share of useful alerts when analysts can review 100 per day. Most of that gain came from simple counts that are easy to compute and explain.
 
-Two lessons go beyond the scores. First, a result that looks too good should be investigated: our best number came partly from a quirk of one dataset. Second, testing for leaks and comparing streaming with batch found real errors that the scores alone would have hidden.
+Two lessons go beyond the scores. First, a result that looks too good should be investigated: our best number came partly from a peculiarity of one dataset. Second, testing for leaks and comparing streaming with batch found real errors that the scores alone would not have shown.
 
 The next steps would be to add scheduling and object storage, and ask compliance analysts whether the reasons shown with each alert help them decide.
 
