@@ -1,0 +1,25 @@
+[project]
+name = "aml-lakehouse"
+version = "0.1.0"
+description = "Graph-based AML transaction monitoring on a Spark and Delta Lake lakehouse"
+requires-python = "==3.11.*"
+dependencies = [
+    "pyspark==3.5.8",        # the Spark release GraphFrames 0.12.3 is built against
+    "delta-spark==3.3.3",    # last Delta line for Spark 3.5
+    "graphframes-py==0.12.3",
+    "numpy==1.26.4",         # needed by pyspark.ml, which GraphFrames imports
+]
+
+[dependency-groups]
+# six: kaggle 2.2.5 imports it but does not declare it
+dev = ["pytest==8.4.2", "kaggle==2.2.5", "six==1.17.0"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

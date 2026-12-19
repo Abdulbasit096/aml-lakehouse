@@ -1,0 +1,611 @@
+      Graph-Based Anti-Money Laundering Transaction
+            Monitoring on a Big Data Lakehouse
+                                          Abdul Basit
+                    Fundamentals of Big Data Analytics, Assignment 1 (CLO4)
+                                       13 December 2026
+
+
+1. Introduction
+
+1.1 Background and context
+Consider a customer who receives a series of small payments and forwards the entire balance to
+another account within minutes. Each payment may look routine. What warrants a closer look is
+how quickly the funds move on and how many senders contribute to the total. This project asks
+whether a bank can use those connections to prioritise transactions for review.
+
+Money laundering conceals the criminal origin of funds. The United Nations estimates that the
+amount laundered each year is equivalent to 2–5% of global GDP, or roughly US$800 billion to
+US$2 trillion [3]. The Financial Action Task Force (FATF) recommendations call for ongoing
+transaction monitoring and the reporting of suspicious activity to a national financial intelligence
+unit.
+
+Pakistan was on the FATF grey list from June 2018 until October 2022. During that period, the
+country amended the Anti-Money Laundering Act 2010 and the State Bank of Pakistan (SBP)
+introduced new regulations [23], [24]. Our proposal focuses on the part of this process that
+precedes a reporting decision, when a compliance team has to decide which payments merit
+investigation.
+
+1.2 Why transaction monitoring is difficult
+A bank may process millions of payments each day across branches, mobile applications, Raast
+and other interbank channels. A fixed threshold gives staff a simple reason for flagging a large
+deposit. When ordinary customers frequently exceed that threshold, however, the resulting alerts
+compete for the same limited review time [8], [16].
+
+Small transfers pose a different problem. Someone can split a sum among intermediaries and bring
+the funds back together, a practice known as smurfing [13]. Funds can also return to their starting
+point through a chain of accounts. A rule that checks only the value of each payment can miss both
+patterns. Weak monitoring exposes banks to penalties, while grey-listing can raise the cost of trade
+and foreign borrowing.
+
+
+
+
+                                                  1
+1. Introduction
+
+1.3 The role of data engineering
+To trace a payment back to its source, we need to know which accounts exchanged funds and in
+what order. We can represent each account as a node in a graph and each payment as a directed
+edge. This lets us ask whether several paths lead to one recipient or whether funds eventually return
+to the sender [3], [4].
+
+At bank scale, the graph may contain hundreds of millions of transfers spanning years of activity.
+Before a model can use that history, the platform must reconcile identifiers across account and
+customer records, retain past transactions and update features as payments arrive. We propose using
+Kafka for incoming events, Delta Lake for storage and Spark for distributed computation [18]–[21].
+
+1.4 Practical constraints
+Access to bank records is restricted, and undetected cases leave gaps in the labels available for
+training [3], [6]. In some datasets, fewer than one transaction in a thousand carries an illicit label
+[3], [5]. A classifier could therefore exceed 99% accuracy simply by treating every payment as
+legitimate.
+
+Searching for cycles and groups of related transfers can strain the memory and processing capacity
+of a single machine [5]. There is also a practical limit to the value of a risk score. Analysts need
+evidence they can examine and explain when deciding whether to report a case [8].
+
+1.5 Research objectives
+1.    Build a pipeline that brings transactions and available account and customer information into
+      a lakehouse. Keep raw records, cleaned data and analytical results in separate layers.
+
+2.    Compute account degree, fan-in, fan-out, short cycles, PageRank and connected components
+      in Spark. Combine these measures with features describing individual payments.
+
+3.    Compare fixed rules with gradient-boosted trees trained with and without graph features.
+      Include a graph neural network if resources permit. Measure minority-class F1 and
+      false-positive rates on both benchmarks.
+
+4.    Give analysts a searchable alert table and a dashboard that identifies the main factors behind
+      each score.
+
+1.6 Scope and significance
+We will use public synthetic transactions from IBM AMLworld [3] and SAML-D [6] for historical
+batch processing and a streaming prototype. The project excludes sanctions checks, customer
+onboarding (KYC) and report submission to the Financial Monitoring Unit. Its potential value for
+SBP-regulated banks, microfinance providers and mobile wallets depends on whether it can reduce
+unnecessary reviews while retaining useful alerts.
+
+
+                                                    2
+2. Literature review
+The review covers 17 studies on anti-money laundering (AML) and five papers on data platforms.
+We use the AML studies to decide what to measure and the platform papers to examine how those
+measurements could be produced as new payments arrive.
+
+2.1 Findings from selected studies
+
+Surveys
+Chen et al. [9] grouped detection methods into clustering, classification and network analysis.
+Many of the studies they examined used small private datasets and gave little detail about data
+preparation. Han et al. [10] suggested analysing news and documents alongside payments to help
+identify emerging practices that fixed rules may miss.
+
+Kute et al. [8] found that convolutional networks and autoencoders were common in deep learning
+research on AML. They classified 51% of the methods as difficult to interpret and reported that
+58% of studies used older real-world data. Few studies examined how explainable artificial
+intelligence could support an investigator’s decision.
+
+Public benchmarks and synthetic transactions
+The Elliptic dataset released by Weber et al. [1] contains 203,769 Bitcoin transactions with 166
+features. About 2% carry an illicit label. A random forest trained on the original features
+outperformed a graph convolutional network (GCN). The strongest result came from adding
+representations learned by the GCN to the random forest. This finding motivates our comparison of
+tree models with and without network information.
+
+Altman et al. [3] calibrated an agent-based simulator to reproduce patterns observed in banking
+activity. The resulting IBM AMLworld datasets range from 5 million to 180 million payments.
+Because the simulator records which transactions belong to laundering schemes, the authors could
+evaluate gradient-boosted trees and graph neural networks (GNNs) against known labels.
+
+Oztas et al. [6] designed SAML-D around 28 patterns of activity, comprising 11 normal and 17
+suspicious types. Its 12 features include payment characteristics and information about high-risk
+locations. This makes it possible to investigate which types of activity a model tends to miss.
+
+Jensen et al. [17] approached the privacy problem by generating synthetic records with statistical
+properties similar to those of a Danish bank. These datasets allow researchers to repeat experiments
+without sharing customer records. Their usefulness for deployment still depends on how closely the
+simulated behaviour resembles local payment activity.
+
+
+
+
+                                                 3
+2. Literature review
+
+Graph-based detection
+Weber et al. [2] used a large simulated network to explore the infrastructure needed to train GCNs
+on bank transactions. Fronzetti Colladon and Remondi [14] studied an Italian factoring company
+and found that an account’s centrality and its links to high-risk countries and sectors helped predict
+risk.
+
+Time matters when identifying smurfing. Starnini et al. [13] searched an evolving network for
+transfers that split across intermediaries and later converged. They evaluated the method on records
+from an Italian bank. Lorenz et al. [15] examined a separate constraint on Bitcoin data. By
+selecting informative cases for labelling, active learning came close to fully supervised
+performance with only a fraction of the labels.
+
+Repeated payments between the same accounts create parallel edges. Egressy et al. [4] showed that
+conventional message-passing GNNs cannot distinguish certain patterns in these directed
+multigraphs. Their Multi-GNN uses port numbering, ego identifiers and reverse message passing.
+On AMLworld, they reported gains of up to 30% in minority-class F1.
+
+Blanuša et al. [5] extracted fan-in, fan-out, scatter-gather and cycle features from a live stream
+using the Graph Feature Preprocessor. In their experiments, boosted trees using these features
+achieved higher F1 scores on a CPU and ran faster than the GNNs tested on a GPU. This result
+provides a practical reason to test explicit graph features first.
+
+Johannessen and Jullum [12] used records from DNB in Norway to distinguish transfers, common
+addresses and ownership links in a heterogeneous graph. Their approach illustrates how a bank can
+represent several kinds of relationships when those records are available.
+
+Tabular models and deep learning
+Jullum et al. [11] found that boosted trees outperformed a Norwegian bank’s rules when training
+included routine transactions and alerts closed without a report. Jensen and Iosifidis [16] examined
+customer risk profiling and suspicious activity detection. They identified inconsistent evaluation
+methods and limited shared data as barriers to comparison. On SAML-D, the Tab-AML
+transformer proposed by Oztas et al. [7] outperformed both XGBoost and TabTransformer.
+
+Data engineering platforms
+Spark supports batch jobs, streaming, SQL, machine learning and graph processing, with
+in-memory reuse across steps [18]. Delta Lake adds transactional writes, schema checks and
+version history to Parquet files [19]. The lakehouse design lets SQL queries and model training
+share that storage [20]. Kafka supplies a distributed event log [21], while GraphX supports
+algorithms such as PageRank and connected components on Spark [22].
+
+
+
+
+                                                  4
+2. Literature review
+
+2.2 Detection techniques
+Rules provide a transparent baseline, although the volume of false alarms can be high [8], [16].
+Random forests and boosted trees such as XGBoost and LightGBM can use both payment attributes
+and measures of network activity [1], [5], [11]. Those measures can describe the position of an
+account, a short cycle or a group of transfers that converge over time [5], [13], [14].
+
+GCNs, heterogeneous message-passing networks and Multi-GNN learn representations from
+connected records [1], [4], [12]. Their training cost and interpretability matter for a bank deciding how
+to investigate alerts. Other options include transformers, convolutional networks and autoencoders [7],
+[8]. Active and semi-supervised learning can help when few cases have reliable labels [15].
+
+2.3 Tools used in prior work
+Studies use Spark and GraphX for distributed computation [2], [18], [22] and Parquet with Delta Lake
+for shared storage [19], [20]. Kafka can supply events to a continuously updated graph, such as the
+in-memory structure used by Blanuša et al. [5], [21]. PyTorch Geometric supports GNN experiments
+[4], [12], while synthetic data generators make repeatable comparisons possible [3], [6], [17].
+
+2.4 Comparison of existing approaches
+Table 1. Comparison of methods, findings and limitations
+
+ Study                  Data and method              Main finding                           Limitation
+
+                                                     Combined model led on 204k
+ Weber [1] · 2019       Elliptic, forest + GCN                                              Few illicit labels
+                                                     Bitcoin transfers
+
+                        AMLworld, trees and          Fully labelled data up to 180M
+ Altman [3] · 2023                                                                          Simulated activity
+                        GNNs                         transfers
+
+                        Multi-GNN, AMLworld                                                 GPU cost and
+ Egressy [4] · 2024                                  Minority F1 rose by up to 30%
+                        and Ethereum                                                        interpretation
+
+                        Graph features + trees,      Higher F1 and speed on a multicore
+ Blanuša [5] · 2024                                                                         Single machine
+                        AMLworld and Ethereum        CPU
+
+ Oztas [6] · 2023       SAML-D, 9.5M payments        28 activity patterns                   No graph pipeline
+
+ Oztas [7] · 2024       Tab-AML, SAML-D              Beat XGBoost and TabTransformer        Tabular inputs only
+
+                        Norwegian bank, boosted
+ Jullum [11] · 2020                                  Improved on bank rules                 Private records
+                        trees
+
+ Johannessen and                                     Used several relationship types in a
+                        DNB, heterogeneous GNN                                              Private records
+ Jullum [12] · 2023                                  bank network
+
+                        Italian bank, temporal
+ Starnini [13] · 2021                                Identified smurfing patterns           One pattern type
+                        subgraph search
+
+ Colladon and                                        Network position helped predict
+                        Factoring firm, centrality                                          One small network
+ Remondi [14] · 2017                                 risk
+
+                                                     Approached supervised results with
+ Lorenz [15] · 2020     Elliptic, active learning                                           Bitcoin only
+                                                     fewer labels
+
+
+
+                                                        5
+2. Literature review
+
+2.5 Research gaps and limitations
+1.    Data preparation. Studies that begin with a prepared file provide little guidance on how to
+      ingest records, resolve inconsistent fields and deliver results to analysts [1], [3], [7].
+
+2.    Distributed computation. Several promising approaches rely on one machine or GPU [4], [5].
+      The studies reviewed offer limited evidence on the cost of computing these features across a
+      lakehouse.
+
+3.    Explanations. A strong F1 score tells an analyst little about why a particular payment was
+      flagged. Few AML studies evaluate whether their explanations are useful in case review [8].
+
+4.    Reproducibility. Researchers outside the institutions concerned generally lack access to the
+      records used in bank studies [11]–[14]. Relatively few comparisons span both public
+      benchmarks [3], [6].
+
+5.    Local relevance. None of the studies reviewed directly evaluated Pakistani mobile wallets or
+      Raast payments. Testing on synthetic data leaves that question open.
+
+3. Research methodology
+
+3.1 Development and evaluation plan
+We plan four stages. Each stage produces an output we can check before using it in the next one.
+
+1.    Load and profile both datasets. Check the schemas, record counts and frequency of illicit
+      labels in each source.
+
+2.    Clean and integrate the records. Generate transaction histories and graph features in Spark
+      and check that they join to the correct payments.
+
+3.    Evaluate fixed rules, boosted trees using transaction features alone and boosted trees with
+      graph features. If time permits, compare a GNN on the same chronological split.
+
+4.    Write scored transactions to the alert table, build the dashboard and replay held-out payments
+      through the streaming prototype.
+
+The central comparison is between the two tree models. Holding the test period and daily review
+capacity constant lets us assess how much the graph features contribute. We will report
+minority-class F1, the false-positive rate and pipeline runtime. Precision at a fixed daily alert count
+will show what proportion of the cases an analyst has time to review carry an illicit label.
+
+
+
+
+                                                   6
+3. Research methodology
+
+3.2 Data sources
+Table 2. Inputs to the batch and streaming workflows
+
+ Source              Format and scale        Fields                                  Purpose
+
+                     Synthetic CSV,          Time, banks, accounts, amounts,         Train and evaluate on
+ IBM AMLworld
+                     5M–180M payments        currencies, payment format and          HI-Small and
+ [3]
+                     across releases         label                                   HI-Medium
+
+                                                                                     Second benchmark
+                     Synthetic CSV, about    Sender, recipient, amount, locations,
+ SAML-D [6]                                                                          and analysis by
+                     9.5M payments           payment type, pattern and label
+                                                                                     pattern
+
+                     Lookup tables under 1   Exchange rates and high-risk            Currency conversion
+ Reference data
+                     MB                      countries                               and location flags
+
+                     JSON from the test
+ Replayed events                             One message for each transaction        Streaming tests
+                     period
+
+
+3.3 Data collection
+We will download the original files from Kaggle and the authors’ repositories and retain an
+unchanged copy in object storage. We will also record the version of the exchange rates and
+country risk list alongside the code so that a later run can reproduce the same conversions and
+flags.
+
+For the streaming test, a Python producer will read the test records in timestamp order and send one
+JSON message per payment to Kafka. Replaying the same sequence lets us compare the streaming
+output with the historical batch run without handling personal banking data.
+
+3.4 Cleaning and preprocessing
+Each input will have an explicit schema. Rows with invalid types, missing account identifiers or
+missing amounts will go into a quarantine table for inspection. We will identify exact duplicates by
+hashing all fields and use an “unknown” category for missing categorical values.
+
+Account numbers can recur at different banks. Where bank identifiers are available, we will pair
+each account number with its bank identifier before joining records. We will standardise
+timestamps to UTC and map currency codes and payment formats to a common vocabulary.
+
+We will convert amounts to US dollars using the reference rates and retain a log-transformed
+amount for modelling to reduce the influence of unusually large values. At each stage, the pipeline
+will check row counts, missing values and permitted ranges. A failed check will stop the run so the
+discrepancy can be investigated.
+
+
+
+                                                   7
+3. Research methodology
+
+3.5 Integration and feature construction
+A common transaction record will contain a transaction identifier, timestamp, sending and
+receiving accounts, USD amount, original currency, payment type, label and source dataset.
+Separate account and date tables will support queries across transactions. We will retain the source
+identifier so that accounts from independent simulations remain separate.
+
+Payment history
+For each payment, we will compare the amount with the sender’s usual activity and calculate the
+time since the previous transaction. Spark window functions will count payments and sum their
+values over the preceding hour, day and week. Where the source fields allow, we will also flag
+currency changes and cross-border transfers.
+
+Account relationships
+In GraphFrames on Spark, every payment will create a directed edge from sender to recipient. We
+will count incoming and outgoing edges and measure how many distinct accounts send to or
+receive from a given account over a chosen interval. A recipient with many incoming transfers
+from one sender can then be distinguished from one receiving funds from many senders.
+
+We will also calculate PageRank, connected component size and cycles of two to four transfers.
+These measures describe an account’s position in the network and whether funds can return to their
+starting point in a few steps. We will join the results to individual transactions using the account
+and observation time.
+
+Chronological evaluation
+Earlier records will form the training set and later records the test set. For each payment, features
+will use only information available by the scoring time. This matters for cycles in particular. A
+return payment made tomorrow must not influence the score assigned to a transfer today.
+
+During training, we will give the rare illicit class greater weight. The test period will retain its
+original class proportions so that the observed false-positive rate and alert volume reflect the
+benchmark as supplied.
+
+3.6 Proposed architecture
+The lakehouse will organise records into three layers [20]. Bronze preserves the incoming records.
+Silver holds validated payments in a shared format. Gold contains analytical features, scores and
+alerts. Keeping the original inputs makes it possible to rerun a transformation and trace a disputed
+alert back to the source record.
+
+
+
+
+                                                    8
+3. Research methodology
+
+3.6 Proposed architecture (continued)
+Batch files and replayed events enter through separate channels. Both follow the same validation
+and standardisation steps before the system calculates features. This shared path makes it easier to
+investigate differences between batch and streaming scores.
+
+          Batch files                             Reference data                             Replayed events
+    AMLworld and SAML-D                     Exchange rates and risk lists                Kafka transaction stream
+
+
+
+
+                                                     Ingestion
+                         Spark batch jobs and Structured Streaming with explicit schemas
+
+
+
+                                                       Bronze
+                                 Preserve raw records and quarantine invalid rows
+
+
+
+                                                       Silver
+                           Remove duplicates, convert amounts to USD and align fields
+
+
+
+                                        Feature extraction and scoring
+                           Spark windows, GraphFrames, XGBoost, MLflow and SHAP
+
+
+
+                                                        Gold
+                             Store features, scores and alerts in partitioned Delta tables
+
+
+
+                                                  Analyst review
+                        Spark SQL and Superset provide transaction details and explanations
+
+       MinIO hosts the Delta tables. Airflow schedules batch jobs. Docker Compose runs the local services.
+
+Figure 1. Proposed architecture for transaction monitoring and analyst review
+
+An analyst can start with a flagged payment in Superset and inspect the factors behind its score. For
+example, an unusually high number of recent senders may explain why a small incoming payment
+received a high score. The analyst can then query the related transfers to see whether the funds
+moved on to a common destination.
+
+The alert identifies a case for review. Establishing why the transfers occurred still requires
+investigation, and the prototype leaves the reporting decision with the compliance team.
+
+
+
+
+                                                          9
+3. Research methodology
+
+3.7 Technologies and tools
+Table 3. Responsibilities of the proposed software components
+
+ Function               Technology                        Role in the prototype
+
+ Object storage         MinIO                             Provide local S3-compatible storage.
+
+                                                          Enforce schemas, preserve versions and support
+ Table management       Delta Lake [19]
+                                                          ACID transactions.
+
+ Data processing        Apache Spark (PySpark) [18]       Distribute batch and streaming computations.
+
+                                                          Compute PageRank and components and search
+ Graph analysis         GraphFrames on Spark
+                                                          for transaction patterns.
+
+                        Kafka [21] and Spark Structured
+ Event ingestion                                          Receive replayed events and trigger scoring.
+                        Streaming
+
+ Modelling              Spark MLlib, XGBoost and SHAP     Train boosted trees and explain individual scores.
+
+ Experiment tracking    MLflow                            Record parameters, metrics and model versions.
+
+ Scheduling             Apache Airflow                    Schedule and monitor the daily batch workflow.
+
+                        Spark SQL (Thrift server) and
+ Analyst access                                           Support SQL queries and dashboard views.
+                        Apache Superset
+
+ Deployment             Docker Compose                    Run the development stack on a single host.
+
+
+
+3.8 Access for analysts and researchers
+The gold layer will expose five Delta tables called fact_transactions, dim_account, features_graph,
+scores and alerts. Date partitions will narrow queries to the relevant period, while the columnar
+Parquet format will let the engine read only the fields needed for each query.
+
+Analysts will query these tables through the Spark Thrift server. A Superset dashboard will show
+daily alert counts and breakdowns by region and laundering pattern where the data supports them.
+Opening an alert will reveal the features that contributed most to the model’s score, using SHAP
+values.
+
+We will register the trained model in MLflow and configure the batch and streaming jobs to load
+the same version. Researchers can use PySpark or pandas to inspect the underlying gold tables and
+compare the outputs. This will let us trace differences in scores to the input records, computed
+features or model version used in a particular run.
+
+
+
+
+                                                    10
+References
+[1] M. Weber, G. Domeniconi, J. Chen, D. K. I. Weidele, C. Bellei, T. Robinson, and C. E. Leiserson,
+     "Anti-money laundering in Bitcoin: Experimenting with graph convolutional networks for
+     financial forensics," in Proc. KDD Workshop on Anomaly Detection in Finance, Anchorage,
+     AK, USA, 2019, arXiv:1908.02591.
+
+[2] M. Weber, J. Chen, T. Suzumura, A. Pareja, T. Ma, H. Kanezashi, T. Kaler, C. E. Leiserson, and
+     T. B. Schardl, "Scalable graph learning for anti-money laundering: A first look," 2018,
+     arXiv:1812.00076.
+
+[3] E. Altman, J. Blanuša, L. von Niederäusern, B. Egressy, A. Anghel, and K. Atasu, "Realistic
+     synthetic financial transactions for anti-money laundering models," in Advances in Neural
+     Information Processing Systems 36 (NeurIPS 2023), Datasets and Benchmarks Track, 2023, pp.
+     29851-29874.
+
+[4] B. Egressy, L. von Niederäusern, J. Blanuša, E. Altman, R. Wattenhofer, and K. Atasu, "Provably
+     powerful graph neural networks for directed multigraphs," in Proc. AAAI Conf. Artificial
+     Intelligence, vol. 38, no. 10, 2024, pp. 11838-11846, doi: 10.1609/aaai.v38i10.29069.
+
+[5] J. Blanuša, M. Cravero Baraja, A. Anghel, L. von Niederäusern, E. Altman, H. Pozidis, and K.
+      Atasu, "Graph feature preprocessor: Real-time subgraph-based feature extraction for financial
+      crime detection," in Proc. 5th ACM Int. Conf. AI in Finance (ICAIF '24), Brooklyn, NY, USA,
+      2024, doi: 10.1145/3677052.3698674.
+
+[6] B. Oztas, D. Cetinkaya, F. Adedoyin, M. Budka, H. Dogan, and G. Aksu, "Enhancing anti-money
+     laundering: Development of a synthetic transaction monitoring dataset," in Proc. IEEE Int. Conf.
+     e-Business Engineering (ICEBE), Sydney, Australia, 2023, pp. 47-54, doi:
+     10.1109/ICEBE59045.2023.00028.
+
+[7] B. Oztas, D. Cetinkaya, F. Adedoyin, M. Budka, H. Dogan, and G. Aksu, "Tab-AML: A
+     transformer based transaction monitoring model for anti-money laundering," in Proc. IEEE
+     Conf. Artificial Intelligence (CAI), 2024.
+
+[8] D. V. Kute, B. Pradhan, N. Shukla, and A. Alamri, "Deep learning and explainable artificial
+     intelligence techniques applied for detecting money laundering: A critical review," IEEE Access,
+     vol. 9, pp. 82300-82317, 2021, doi: 10.1109/ACCESS.2021.3086230.
+
+[9] Z. Chen, L. D. Khoa, E. N. Teoh, A. Nazir, E. K. Karuppiah, and K. S. Lam, "Machine learning
+     techniques for anti-money laundering (AML) solutions in suspicious transaction detection: A
+     review," Knowledge and Information Systems, vol. 57, no. 2, pp. 245-285, 2018, doi:
+     10.1007/s10115-017-1144-z.
+
+[10] J. Han, Y. Huang, S. Liu, and K. Towey, "Artificial intelligence for anti-money laundering: A
+     review and extension," Digital Finance, vol. 2, pp. 211-239, 2020.
+
+[11] M. Jullum, A. Løland, R. B. Huseby, G. Ånonsen, and J. Lorentzen, "Detecting money
+     laundering transactions with machine learning," Journal of Money Laundering Control, vol. 23,
+     no. 1, pp. 173-186, 2020.
+
+
+
+
+                                                 11
+References
+[12] F. Johannessen and M. Jullum, "Finding money launderers using heterogeneous graph neural
+     networks," 2023, arXiv:2307.13499.
+
+[13] M. Starnini, C. E. Tsourakakis, M. Zamanipour, A. Panisson, W. Allasia, M. Fornasiero, L. Li
+     Puma, et al., "Smurf-based anti-money laundering in time-evolving transaction networks," in
+     Machine Learning and Knowledge Discovery in Databases (ECML PKDD 2021), LNAI vol.
+     12978, Springer, 2021, pp. 171-186, doi: 10.1007/978-3-030-86514-6_11.
+
+[14] A. Fronzetti Colladon and E. Remondi, "Using social network analysis to prevent money
+     laundering," Expert Systems with Applications, vol. 67, pp. 49-58, 2017.
+
+[15] J. Lorenz, M. I. Silva, D. Aparício, J. T. Ascensão, and P. Bizarro, "Machine learning methods to
+     detect money laundering in the Bitcoin blockchain in the presence of label scarcity," in Proc. 1st
+     ACM Int. Conf. AI in Finance (ICAIF '20), 2020.
+
+[16] R. I. T. Jensen and A. Iosifidis, "Fighting money laundering with statistics and machine
+     learning," IEEE Access, vol. 11, pp. 8889-8903, 2023.
+
+[17] R. I. T. Jensen et al., "A synthetic data set to benchmark anti-money laundering methods,"
+     Scientific Data, vol. 10, 2023, doi: 10.1038/s41597-023-02569-2.
+
+[18] M. Zaharia, R. S. Xin, P. Wendell, T. Das, M. Armbrust, A. Dave, X. Meng, J. Rosen, S.
+     Venkataraman, M. J. Franklin, A. Ghodsi, J. Gonzalez, S. Shenker, and I. Stoica, "Apache Spark:
+     A unified engine for big data processing," Communications of the ACM, vol. 59, no. 11, pp.
+     56-65, 2016.
+
+[19] M. Armbrust et al., "Delta Lake: High-performance ACID table storage over cloud object
+     stores," Proc. VLDB Endowment, vol. 13, no. 12, pp. 3411-3424, 2020.
+
+[20] M. Armbrust, A. Ghodsi, R. Xin, and M. Zaharia, "Lakehouse: A new generation of open
+     platforms that unify data warehousing and advanced analytics," in Proc. Conf. Innovative Data
+     Systems Research (CIDR), 2021.
+
+[21] J. Kreps, N. Narkhede, and J. Rao, "Kafka: A distributed messaging system for log processing,"
+     in Proc. NetDB Workshop, Athens, Greece, 2011.
+
+[22] J. E. Gonzalez, R. S. Xin, A. Dave, D. Crankshaw, M. J. Franklin, and I. Stoica, "GraphX: Graph
+     processing in a distributed dataflow framework," in Proc. 11th USENIX Symp. Operating
+     Systems Design and Implementation (OSDI), 2014, pp. 599-613.
+
+[23] Ministry of Foreign Affairs, Government of Pakistan, "Pakistan exits FATF's grey list," press
+     release, Oct. 21, 2022. [Online]. Available:
+     https://mofa.gov.pk/press-releases/pakistan-exits-fatfs-grey-list
+
+[24] International Federation of Accountants, "Case study: Pakistan's journey off the FATF grey list
+     and the role of the Institute of Chartered Accountants of Pakistan." [Online]. Available: https://w
+     ww.ifac.org/knowledge-gateway/discussion/case-study-pakistan-s-journey-fatf-grey-list-and-rol
+     e-institute-chartered-accountants-pakistan
+
+
+
+
+                                                  12
+
