@@ -224,3 +224,19 @@ It shows one dataset at a time, because their dates are months apart. The region
 - **The live engine was slow to start.** It kept all past payments, although its windows only need the last 7 days. Dropping the rest made feature calculation about 2.6 times faster on the same payments.
 - **Thrift could not open Delta tables.** SQL sessions only see Delta when its jars are on the main classpath, so `make thrift` now puts them there.
 - **The Mac slept during runs.** With the lid closed, jobs stopped and Kafka connections timed out. The stream job now stops at once if its topic is missing, instead of waiting forever.
+
+## Iteration 5: Stretch goals (2026-12-19, stopped early)
+
+The submission deadline cut this iteration short.
+
+| Goal | State |
+|---|---|
+| GNN | Written in `src/aml/models/gnn.py`, with a leakage test. A two-epoch trial ran on HI-Small to check that it works. It has not been trained properly, so there is no result to compare |
+| HI-Medium | Downloaded (31,898,238 payments), not processed |
+| Airflow | Not started |
+
+The GNN leakage test caught a real leak in the first version: network inputs were scaled by their largest value over the whole period, so later payments influenced earlier ones. They now use a fixed scale.
+
+## Report
+
+The report source is `docs/report/report.md`. `figures.py` draws the charts from the saved results, and `make_docx.py` creates the Word file.

@@ -1,13 +1,12 @@
 # Project brief
 
-Last updated: 2026-12-19, after Iteration 4.
+Last updated: 2026-12-19, at submission.
 
 This is the overview of the whole project. The step-by-step log is in `PROGRESS.md`, and the full model results are in `results.md`.
 
 Status words used below:
 
 - **Working**: it has run on the full data and its checks passed.
-- **Running**: the full run is in progress.
 - **Written**: the code exists, but it has not run on real data yet.
 - **Planned**: not started.
 
@@ -31,7 +30,7 @@ The difference between 2 and 3 is the central result.
 | 2. Silver and features | Cleaning, window features, graph features, leakage tests | Working |
 | 3. Models | Rules, XGBoost with and without graph features | Working, one extra check still running |
 | 4. Serving | Scores, alerts, SQL access, dashboard, streaming | Working |
-| 5. Stretch | GNN, HI-Medium, Airflow | Planned, HI-Medium is downloaded |
+| 5. Stretch | GNN, HI-Medium, Airflow | Stopped early for the deadline: GNN written but not trained, HI-Medium downloaded but not processed, Airflow not started |
 
 ## 3. How it works
 
@@ -116,12 +115,12 @@ Things to know about them:
 | Spark Thrift server | Part of Spark | Lets SQL tools query the tables | Working |
 | Apache Superset | 6.1.0 | Dashboard of alerts and their reasons | Working |
 
-### Not added yet
+### Not finished
 
 | Component | Purpose | Status |
 |---|---|---|
-| PyTorch Geometric | Graph neural network | Planned, Iteration 5 |
-| Apache Airflow | Runs the daily batch on a schedule | Planned, Iteration 5 |
+| PyTorch 2.2.2, PyTorch Geometric 2.8.1 | Graph neural network | Installed, model written and tested, not trained |
+| Apache Airflow | Runs the daily batch on a schedule | Not started |
 | MinIO | S3-style storage in place of local folders | In the proposal, not scheduled |
 
 ## 6. Features
@@ -143,7 +142,7 @@ A feature that never changes in a dataset is dropped. On HI-Small that leaves 16
 | XGBoost, transaction features | Many small decision trees built one after another, each correcting the last |
 | XGBoost, transaction and graph features | The same method with the same tuning options and the network features added |
 | XGBoost, graph features without PageRank and components | An extra check, added because SAML-D has a pattern that makes those features unrealistically strong (see section 12) |
-| Graph neural network | Planned for Iteration 5 |
+| Graph neural network | Written, not trained |
 
 Illicit payments are about 1 in 1,000, so the models give them extra weight in training. Each XGBoost model is trained five times with different random seeds, to show how much results vary by chance.
 
@@ -225,6 +224,7 @@ Copy `.env.example` to `.env` and add a Kaggle token first. `README.md` has the 
 | `src/aml/common` | Spark settings and storage paths |
 | `tests` | Automated tests |
 | `reference` | Exchange rates and high-risk locations |
+| `docs/report` | The written report and its figures |
 | `docker`, `docker-compose.yml` | Kafka and Superset |
 | `data` | Raw files, tables and models. Never committed |
 

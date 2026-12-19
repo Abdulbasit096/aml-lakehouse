@@ -21,6 +21,10 @@ dependencies = [
 [dependency-groups]
 # six: kaggle 2.2.5 imports it but does not declare it
 dev = ["pytest==8.4.2", "kaggle==2.2.5", "six==1.17.0"]
+gnn = [
+    "torch==2.2.2",
+    "torch-geometric==2.8.1",
+]
 
 [build-system]
 requires = ["setuptools>=77"]

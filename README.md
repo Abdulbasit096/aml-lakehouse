@@ -1,6 +1,6 @@
 # AML Lakehouse
 
-Graph-based anti-money laundering transaction monitoring on Spark and Delta Lake. This is our course project for Fundamentals of Big Data Analytics at KSBL. The proposal is in `docs/proposal.txt` and progress is in `docs/PROGRESS.md`.
+Graph-based anti-money laundering transaction monitoring on Spark and Delta Lake. This is our course project for Fundamentals of Big Data Analytics at KSBL. The report is in `docs/report`, the results are in `docs/results.md`, the proposal is in `docs/proposal.txt` and progress is in `docs/PROGRESS.md`.
 
 ## Setup
 

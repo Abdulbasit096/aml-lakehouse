@@ -25,6 +25,7 @@ class Data:
     t: np.ndarray
     ids: np.ndarray
     categories: dict  # text feature -> its values, in code order
+    accounts: list = None  # sender and receiver, when asked for
 
     def columns(self, wanted):
         """Positions of the wanted features, leaving out any that never vary in this dataset."""
@@ -38,7 +39,7 @@ def split_masks(t, last_t=None):
     return {"train": main & (t < a), "val": main & (t >= a) & (t < b), "test": main & (t >= b), "tail": ~main}
 
 
-def load(source):
+def load(source, with_accounts=False):
     spark = get_spark("export")
     files = sorted(unquote(urlparse(f).path) for f in spark.read.format("delta").load(table_path("gold", "features"))
              .where(F.col("source") == source).inputFiles())
@@ -65,8 +66,9 @@ def load(source):
         X[:, len(names)] = x
         names.append(name)
         types.append(kind)
+    accounts = [column(c).to_pandas() for c in ("from_account", "to_account")] if with_accounts else None
     return Data(X[:, : len(names)], names, types, column("label").to_numpy().astype(np.int8),
-                column("t").to_numpy(), column("txn_id").to_numpy(), categories)
+                column("t").to_numpy(), column("txn_id").to_numpy(), categories, accounts)
 
 
 def splits(source, t):
