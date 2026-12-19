@@ -20,7 +20,8 @@ def table_path(layer: str, name: str) -> str:
     return f"{STORAGE_ROOT}/{layer}/{name}"
 
 
-def get_spark(app: str = "aml") -> SparkSession:
+def get_spark(app: str = "aml", packages: str = "", **config) -> SparkSession:
+    """config: extra settings with "__" for ".", for example spark__sql__x=1."""
     if sys.platform == "darwin" and "JAVA_HOME" not in os.environ:
         os.environ["JAVA_HOME"] = subprocess.check_output(
             ["/usr/libexec/java_home", "-v", "17"], text=True
@@ -29,7 +30,7 @@ def get_spark(app: str = "aml") -> SparkSession:
     os.environ["TZ"] = "UTC"
     time.tzset()
     os.environ["PYSPARK_PYTHON"] = sys.executable
-    spark = (
+    builder = (
         SparkSession.builder.appName(app)
         .master(os.environ.get("SPARK_MASTER", "local[6]"))
         .config("spark.driver.memory", os.environ.get("SPARK_DRIVER_MEMORY", "6g"))
@@ -37,13 +38,15 @@ def get_spark(app: str = "aml") -> SparkSession:
         .config("spark.driver.bindAddress", "127.0.0.1")
         .config("spark.ui.enabled", "false")
         .config("spark.ui.showConsoleProgress", "false")
-        .config("spark.jars.packages", PACKAGES)
+        .config("spark.jars.packages", ",".join(filter(None, [PACKAGES, packages])))
         .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension")
         .config("spark.sql.catalog.spark_catalog", "org.apache.spark.sql.delta.catalog.DeltaCatalog")
         .config("spark.sql.session.timeZone", "UTC")
         .config("spark.sql.execution.arrow.pyspark.enabled", "true")
         .config("spark.sql.shuffle.partitions", "24")
-        .getOrCreate()
     )
+    for key, value in config.items():
+        builder = builder.config(key.replace("__", "."), value)
+    spark = builder.getOrCreate()
     spark.sparkContext.setLogLevel("ERROR")
     return spark

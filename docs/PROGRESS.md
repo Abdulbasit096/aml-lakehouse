@@ -111,3 +111,58 @@ No other Spark job ran during these builds, but I was editing and running small 
 ### What failed and was fixed
 
 - XGBoost could not load on macOS because `libomp.dylib` was missing. `make setup` now points it at the copy inside the scikit-learn package.
+
+## Iteration 3: Models (2026-12-19)
+
+### Step 1. Set-up
+
+- Split by time, 60 / 20 / 20, with the HI-Small tail left out and scored separately.
+- Rules are tuned on training data only. Both XGBoost models choose from the same four settings on validation data, then train with 5 seeds.
+- A trial on a tenth of the HI-Small training data ran end to end before the full run.
+
+### Step 2. Checking a result that looked too good
+
+On SAML-D, the graph model reached a validation PR-AUC of 0.994, against 0.338 for the best transaction-only setting. I checked for a mistake before accepting it.
+
+- No single graph feature separates the classes. The best one alone reaches a PR-AUC of 0.02.
+- The cause is one pattern in the data. Normal payments between two accounts that are already in the network almost always stay inside one connected group. Illicit payments often join two separate groups.
+
+| Payments joining two known groups | Normal | Illicit | All illicit in the split |
+|---|---|---|---|
+| SAML-D train | 15 | 3,417 | 5,742 |
+| SAML-D validation | 0 | 1,191 | 1,988 |
+| SAML-D test | 25 | 1,383 | 2,143 |
+| HI-Small test | 2,828 | 65 | 1,143 |
+
+On the SAML-D test period, that single rule has 98% precision and 65% recall. It only uses the network up to the previous day, so it does not read the future. It looks like a result of how SAML-D was generated, and real customers regularly pay new people outside their usual group. The same rule is of little use on HI-Small.
+
+So I added a third XGBoost model that keeps the graph features but drops PageRank and components. It shows how much the graph features help without this pattern.
+
+### Step 3. Results (`make train`)
+
+The full tables are in `results.md`, which is generated from the saved runs.
+
+| Test period | Fixed rules | Transaction features | Transaction and graph features |
+|---|---|---|---|
+| HI-Small F1 | 0.004 | 0.215 ± 0.010 | 0.406 ± 0.005 |
+| HI-Small precision at 100 alerts per day | 0.000 | 0.329 ± 0.014 | 0.758 ± 0.021 |
+| SAML-D F1 | 0.007 | 0.398 ± 0.003 | 0.985 ± 0.002 |
+| SAML-D precision at 100 alerts per day (maximum 0.325) | 0.007 | 0.170 ± 0.001 | 0.324 ± 0.000 |
+
+**Do the graph features help? Yes, on both datasets, by far more than the spread between seeds.** On HI-Small they add 0.191 to F1, about 19 times the larger seed spread, and the weakest graph run beats the strongest transaction run. On SAML-D they add 0.587, but Step 2 explains why that number is inflated. HI-Small is the better evidence.
+
+Limits of these results:
+
+- The rules baseline is weak. On HI-Small, the rule setting with the best training F1 flags half of all payments, so it is not a realistic bank rule set.
+- The HI-Small test period is under three days, and its first day is partial.
+- The seed spread only measures randomness in training. The interval from resampling test payments is in `results.md`.
+- Training took 52 minutes for HI-Small and 132 minutes for SAML-D, with up to 6.0 GB of memory in Python. Code was being written and tested on the same machine, so single training times are approximate.
+
+### Step 4. Model without PageRank and components
+
+This run uses 3 seeds and is in progress.
+
+### What failed and was fixed
+
+- The first trial run could not open the feature files, because Spark returns paths with a `file:` prefix.
+- I stopped the queued extra model by mistake just as it started, and restarted it. No results were lost.

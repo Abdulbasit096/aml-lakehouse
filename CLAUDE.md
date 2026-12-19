@@ -36,7 +36,8 @@ Report: minority-class F1, false-positive rate, precision at a fixed daily alert
 | Account key | `bank_id + "_" + account_id`, plus a `source` column so accounts from the two datasets never join. |
 
 ## Open items (ask the user, do not guess)
-- The course has not given a brief for this phase. The user must say what is due, when, and in what form (report, demo, repo, slides) before the dashboard and streaming parts are scheduled.
+- Deliverables: a written report and the code repository (confirmed 2026-12-19). The due date is still unknown: ask.
+- ~~Graph features for streamed transactions~~: previous day's PageRank and component snapshot, plus live counts, counterparties and cycles (confirmed 2026-12-19).
 - ~~Alone or group~~: group of two (confirmed 2026-12-19).
 - ~~Exchange rates~~: implied by AMLworld's own cross-currency payments; SAML-D amounts treated as GBP (confirmed 2026-12-19).
 
