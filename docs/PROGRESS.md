@@ -221,6 +221,8 @@ Kafka 3.9.2 and Superset 6.1.0 run in Docker and only listen on this machine. A 
 
 It shows one dataset at a time, because their dates are months apart. The region and pattern charts only have data for SAML-D.
 
+On 2026-12-20 I gave the features plain names on the dashboard, such as "Receiver: payments received, 24 hours" for `to_in_degree_1d`. The tables keep the code names. A test checks that every feature has its own name. `make services` now waits until Superset is ready, because `make dashboard` failed when it ran too early.
+
 ### Step 6. Checks
 
 1. Live features equal batch features on random data with ties, repeats, cycles and a mid-day start.

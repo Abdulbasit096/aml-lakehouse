@@ -71,7 +71,7 @@ serve-env:
 	grep -q "^$$k=." .env || { [ -z "$$(tail -c1 .env)" ] || echo >> .env; echo "$$k=$$(openssl rand -hex 24)" >> .env; echo "$$k added to .env"; }; done
 
 services: serve-env
-	docker compose up -d --build
+	docker compose up -d --build --wait
 
 # Runs until stopped. Stop it before `make catalog`: the metastore allows one process at a time.
 thrift:

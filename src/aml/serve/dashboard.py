@@ -10,21 +10,43 @@ import requests
 URL = os.environ.get("SUPERSET_URL", "http://localhost:8088")
 TITLE = "AML alerts"
 
+# Plain names for analysts. The tables keep the code names.
+LABELS = {
+    "amount_usd": "Amount (USD)", "log_amount": "Amount (log scale)", "hour": "Hour of day", "payment_type": "Payment type",
+    "currency_paid": "Currency paid", "currency_received": "Currency received",
+    "sender_location": "Sender: location", "receiver_location": "Receiver: location",
+    "is_cross_currency": "Cross-currency (1 = yes)", "is_cross_border": "Cross-border (1 = yes)",
+    "is_high_risk_location": "High-risk location (1 = yes)", "is_self": "Transfer to self (1 = yes)",
+    "secs_since_last_sent": "Sender: seconds since last payment", "amount_vs_sender_mean": "Amount compared with sender average",
+    "same_component": "Same connected group (1 = yes)",
+    **{f"cycles_{n}": f"Loops of {n} payments closed" for n in (2, 3, 4)},
+}
+for _w, _time in (("1h", "1 hour"), ("1d", "24 hours"), ("7d", "7 days")):
+    LABELS |= {f"sent_count_{_w}": f"Sender: payments made, {_time}", f"sent_usd_{_w}": f"Sender: USD paid, {_time}"}
+for _side, _who in (("from", "Sender"), ("to", "Receiver")):
+    LABELS |= {f"{_side}_pagerank": f"{_who}: importance (PageRank)", f"{_side}_component_size": f"{_who}: connected group size"}
+    for _w, _time in (("1d", "24 hours"), ("7d", "7 days")):
+        LABELS |= {f"{_side}_in_degree_{_w}": f"{_who}: payments received, {_time}", f"{_side}_in_usd_{_w}": f"{_who}: USD received, {_time}",
+                   f"{_side}_out_degree_{_w}": f"{_who}: payments to others, {_time}",
+                   f"{_side}_fan_in_{_w}": f"{_who}: different payers, {_time}", f"{_side}_fan_out_{_w}": f"{_who}: different payees, {_time}"}
+FACTORS = ("(select source, txn_id, place, value, contribution, case feature "
+           + " ".join(f"when '{k}' then '{v}'" for k, v in LABELS.items()) + " else feature end as feature from aml.alert_factors)")
+
 DATASETS = {
     "aml_daily": """
         select a.source, a.day, a.alerts, a.illicit, a.illicit / a.alerts as precision_at_100, s.flagged
         from (select source, day, count(*) alerts, sum(label) illicit from aml.alerts group by source, day) a
         join (select source, day, sum(int(flagged)) flagged from aml.scores group by source, day) s
           on a.source = s.source and a.day = s.day""",
-    "aml_alert_list": """
+    "aml_alert_list": f"""
         select a.source, a.day, a.day_rank, a.score, a.amount_usd, a.payment_type, a.from_account, a.to_account,
                a.sender_location, a.receiver_location, coalesce(a.pattern, 'not recorded') as pattern, a.label as illicit, f.top_factors
         from aml.alerts a join (
           select source, txn_id, concat_ws('; ', transform(array_sort(collect_list(struct(place, feature, value))),
                  x -> concat(x.feature, ' = ', x.value))) top_factors
-          from aml.alert_factors where place <= 3 group by source, txn_id) f
+          from {FACTORS} where place <= 3 group by source, txn_id) f
         on a.source = f.source and a.txn_id = f.txn_id""",
-    "aml_factors": "select source, feature, place, contribution from aml.alert_factors",
+    "aml_factors": f"select source, feature, place, contribution from {FACTORS} x",
 }
 
 
